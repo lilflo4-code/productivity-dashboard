@@ -78,6 +78,13 @@ function getLastNDays(n: number) {
   return days;
 }
 
+function getSkyBg(hour: number) {
+  if (hour < 8) return "from-[#F7D7BE] via-[#FAE8D5] to-[#E6EDF0]";
+  if (hour < 17) return "from-[#CFE3EC] via-[#E5F0F2] to-[#F7F3EC]";
+  if (hour < 20) return "from-[#E8B296] via-[#F5D2B5] to-[#F7E8D8]";
+  return "from-[#2D3652] via-[#465173] to-[#6D7491]";
+}
+
 function ProgressRing({ pct, size = 56 }: { pct: number; size?: number }) {
   const stroke = 6;
   const radius = (size - stroke) / 2;
@@ -141,6 +148,7 @@ export function CozyPlanner({ data }: { data: any }) {
   const todayISO = new Date().toISOString().split("T")[0];
   const last7 = getLastNDays(7);
   const last14 = getLastNDays(14);
+  const skyBg = getSkyBg(hour);
 
   const isDoneToday = (habitId: number) =>
     data.habitLogs.some((l: any) => l.habitId === habitId && l.date === todayISO);
@@ -167,8 +175,8 @@ export function CozyPlanner({ data }: { data: any }) {
   );
   const inBloomCount = data.habits.filter((h: any) => getStreak(h.id) >= 7).length;
 
-  const weeklyHabitPct = (() => {
-    if (data.habits.length === 0) return 0;
+  let weeklyHabitPct = 0;
+  if (data.habits.length > 0) {
     const possible = data.habits.length * 7;
     const done = data.habits.reduce((sum: number, h: any) => {
       const c = last7.filter((d) =>
@@ -176,8 +184,8 @@ export function CozyPlanner({ data }: { data: any }) {
       ).length;
       return sum + c;
     }, 0);
-    return Math.round((done / possible) * 100);
-  })();
+    weeklyHabitPct = Math.round((done / possible) * 100);
+  }
 
   const todayList = data.tasks.filter(
     (t: any) => !t.completed || t.dueDate === todayISO
@@ -185,15 +193,6 @@ export function CozyPlanner({ data }: { data: any }) {
   const readingNow = (data.books || []).filter((b: any) => b.status === "reading");
   const wantToRead = (data.books || []).filter((b: any) => b.status === "want");
   const finishedBooks = (data.books || []).filter((b: any) => b.status === "finished");
-
-  const skyBg =
-    hour < 8
-      ? "from-[#F7D7BE] via-[#FAE8D5] to-[#E6EDF0]"
-      : hour < 17
-      ? "from-[#CFE3EC] via-[#E5F0F2] to-[#F7F3EC]"
-      : hour < 20
-      ? "from-[#E8B296] via-[#F5D2B5] to-[#F7E8D8]"
-      : "from-[#2D3652] via-[#465173] to-[#6D7491]";
 
   const navItems: { id: Tab; label: string; icon: any }[] = [
     { id: "today", label: "Today", icon: Sun },
@@ -440,7 +439,7 @@ export function CozyPlanner({ data }: { data: any }) {
                     )}
                   </div>
 
-                  {/* Short List for Today (Groceries, Exercise, Errands) */}
+                  {/* Short List for Today */}
                   <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-6 space-y-4">
                     <h2 className="text-xs font-semibold uppercase tracking-widest text-[#7A7164]">
                       A Short List for Today
@@ -692,4 +691,635 @@ export function CozyPlanner({ data }: { data: any }) {
                   </thead>
                   <tbody className="divide-y divide-[#EFE9DD]">
                     {data.habits.map((h: any) => (
-                      <tr key={h.
+                      <tr key={h.id}>
+                        <td className="py-3 pr-4 font-medium text-sm">{h.name}</td>
+                        {last14.map((d) => {
+                          const done = data.habitLogs.some(
+                            (l: any) => l.habitId === h.id && l.date === d.iso
+                          );
+                          return (
+                            <td key={d.iso} className="px-0.5 text-center">
+                              <form action={toggleHabitDate.bind(null, h.id, d.iso)}>
+                                <button
+                                  type="submit"
+                                  className={`mx-auto h-6 w-6 rounded-md border flex items-center justify-center transition ${
+                                    done
+                                      ? "bg-[#4F6B54] border-[#4F6B54] text-white"
+                                      : "bg-white border-[#DDD5C5] hover:border-[#4F6B54]"
+                                  }`}
+                                >
+                                  {done && <Check className="h-3 w-3" />}
+                                </button>
+                              </form>
+                            </td>
+                          );
+                        })}
+                        <td className="py-3 pl-2 text-right font-semibold text-[#C86D51]">
+                          {getStreak(h.id)}d
+                        </td>
+                        <td className="py-3 text-right">
+                          <form action={deleteHabit.bind(null, h.id)}>
+                            <button
+                              type="submit"
+                              className="text-[#B5AB9C] hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </form>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* WEEK */}
+          {tab === "week" && (
+            <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-6 space-y-5">
+              <div>
+                <h1 className="font-serif text-3xl font-semibold">Your Week</h1>
+                <p className="text-sm text-[#7A7164]">
+                  A calm week calendar for plans, workouts, and grocery runs.
+                </p>
+              </div>
+              <form action={addTask} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  name="title"
+                  required
+                  placeholder="Add to the calendar (e.g., Grocery run, Walk, Dentist)"
+                  className="sm:col-span-6 rounded-xl border border-[#DDD5C5] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <select
+                  name="area"
+                  defaultValue="personal"
+                  className="sm:col-span-2 rounded-xl border border-[#DDD5C5] bg-white px-3 py-2.5 text-sm"
+                >
+                  <option value="personal">Plan</option>
+                  <option value="exercise">Exercise</option>
+                  <option value="grocery">Grocery</option>
+                  <option value="budget">Budget</option>
+                </select>
+                <input
+                  name="dueDate"
+                  type="date"
+                  defaultValue={todayISO}
+                  className="sm:col-span-2 rounded-xl border border-[#DDD5C5] bg-white px-2.5 py-2.5 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="sm:col-span-2 rounded-xl bg-[#C86D51] text-white font-medium text-sm py-2.5"
+                >
+                  + Add
+                </button>
+              </form>
+              <div className="grid grid-cols-1 sm:grid-cols-7 gap-2.5">
+                {last7.map((d) => {
+                  const dayTasks = data.tasks.filter((t: any) => t.dueDate === d.iso);
+                  return (
+                    <div
+                      key={d.iso}
+                      className={`rounded-2xl border p-3 min-h-[160px] space-y-2 ${
+                        d.isToday
+                          ? "bg-[#EFE9DD] border-[#C86D51]"
+                          : "bg-white border-[#E5DEC9]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span>{d.label}</span>
+                        <span className={d.isToday ? "text-[#C86D51]" : "text-[#8A8073]"}>
+                          {d.dayNum}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {dayTasks.map((t: any) => (
+                          <form
+                            key={t.id}
+                            action={toggleTask.bind(null, t.id, t.completed)}
+                          >
+                            <button
+                              type="submit"
+                              className={`w-full text-left rounded-lg px-2 py-1.5 text-[11px] leading-snug ${
+                                t.completed
+                                  ? "line-through bg-[#F5F0E7] text-[#9A9082]"
+                                  : "bg-[#DCE5DC] text-[#2F4031]"
+                              }`}
+                            >
+                              {t.title}
+                            </button>
+                          </form>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* GOALS */}
+          {tab === "goals" && (
+            <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-6 space-y-6">
+              <div>
+                <h1 className="font-serif text-3xl font-semibold">Goals and vision</h1>
+                <p className="text-sm text-[#7A7164]">
+                  Break each goal into small steps—tick a step and the ring moves.
+                </p>
+              </div>
+
+              <form action={addGoal} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  name="objective"
+                  required
+                  placeholder="New goal (e.g., Run a gentle 5K, Save $10k)"
+                  className="sm:col-span-6 rounded-xl border border-[#DDD5C5] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <select
+                  name="area"
+                  defaultValue="budget"
+                  className="sm:col-span-3 rounded-xl border border-[#DDD5C5] bg-white px-3 py-2.5 text-sm"
+                >
+                  <option value="budget">Budget & Money</option>
+                  <option value="exercise">Health & Exercise</option>
+                  <option value="home">Home</option>
+                  <option value="life">Life</option>
+                </select>
+                <button
+                  type="submit"
+                  className="sm:col-span-3 rounded-xl bg-[#C86D51] text-white font-medium text-sm py-2.5"
+                >
+                  + New goal
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {data.goals.map((g: any) => {
+                  const steps = data.goalSteps.filter((s: any) => s.goalId === g.id);
+                  const doneSteps = steps.filter((s: any) => s.done).length;
+                  const pct =
+                    steps.length > 0 ? Math.round((doneSteps / steps.length) * 100) : 0;
+                  return (
+                    <div
+                      key={g.id}
+                      className="rounded-2xl border border-[#E5DEC9] bg-white p-5 space-y-4"
+                    >
+                      <div className="flex items-center gap-4">
+                        <ProgressRing pct={pct} />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-base text-[#2F2A24] truncate">
+                            {g.objective}
+                          </p>
+                          <p className="text-xs text-[#8A8073] capitalize">
+                            {g.area} · {doneSteps}/{steps.length} steps
+                          </p>
+                        </div>
+                        <form action={deleteGoal.bind(null, g.id)}>
+                          <button
+                            type="submit"
+                            className="text-[#B5AB9C] hover:text-rose-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </form>
+                      </div>
+
+                      <div className="space-y-2">
+                        {steps.map((s: any) => (
+                          <div
+                            key={s.id}
+                            className="flex items-center justify-between gap-2 text-sm"
+                          >
+                            <form
+                              action={toggleGoalStep.bind(null, s.id, s.done)}
+                              className="flex items-center gap-2.5 min-w-0"
+                            >
+                              <button
+                                type="submit"
+                                className={`h-4 w-4 shrink-0 rounded border flex items-center justify-center ${
+                                  s.done
+                                    ? "bg-[#4F6B54] border-[#4F6B54] text-white"
+                                    : "border-[#C7BFAF]"
+                                }`}
+                              >
+                                {s.done && <Check className="h-3 w-3" />}
+                              </button>
+                              <span
+                                className={
+                                  s.done ? "line-through text-[#9A9082]" : "text-[#3C3630]"
+                                }
+                              >
+                                {s.title}
+                              </span>
+                            </form>
+                            <form action={deleteGoalStep.bind(null, s.id)}>
+                              <button
+                                type="submit"
+                                className="text-[#C7BFAF] hover:text-rose-500"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </form>
+                          </div>
+                        ))}
+                      </div>
+
+                      <form
+                        action={async () => {
+                          const val = stepInputs[g.id] || "";
+                          await addGoalStep(g.id, val);
+                          setStepInputs((prev) => ({ ...prev, [g.id]: "" }));
+                        }}
+                        className="flex gap-2 pt-2 border-t border-[#F0EAE0]"
+                      >
+                        <input
+                          value={stepInputs[g.id] || ""}
+                          onChange={(e) =>
+                            setStepInputs((prev) => ({ ...prev, [g.id]: e.target.value }))
+                          }
+                          placeholder="+ Add a step..."
+                          className="flex-1 text-xs bg-[#FBF8F3] border border-[#E5DEC9] rounded-lg px-2.5 py-1.5"
+                        />
+                        <button
+                          type="submit"
+                          className="text-xs font-medium text-[#C86D51] px-2"
+                        >
+                          Add
+                        </button>
+                      </form>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* BOOKS */}
+          {tab === "books" && (
+            <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-6 space-y-6">
+              <div>
+                <h1 className="font-serif text-3xl font-semibold">Books</h1>
+                <p className="text-sm text-[#7A7164]">
+                  Reading now, your shelf, and your want-to-read list.
+                </p>
+              </div>
+
+              <form action={addBook} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  name="title"
+                  required
+                  placeholder="Book title"
+                  className="sm:col-span-4 rounded-xl border border-[#DDD5C5] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  name="author"
+                  placeholder="Author"
+                  className="sm:col-span-3 rounded-xl border border-[#DDD5C5] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  name="totalPages"
+                  type="number"
+                  min={0}
+                  placeholder="Pages"
+                  className="sm:col-span-2 rounded-xl border border-[#DDD5C5] bg-white px-3 py-2.5 text-sm"
+                />
+                <select
+                  name="status"
+                  defaultValue="reading"
+                  className="sm:col-span-2 rounded-xl border border-[#DDD5C5] bg-white px-2.5 py-2.5 text-sm"
+                >
+                  <option value="reading">Reading now</option>
+                  <option value="want">Want to read</option>
+                  <option value="finished">Finished</option>
+                </select>
+                <button
+                  type="submit"
+                  className="sm:col-span-1 rounded-xl bg-[#C86D51] text-white font-medium text-sm py-2.5"
+                >
+                  +
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-[#7A7164]">
+                  Reading Now ({readingNow.length})
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {readingNow.length === 0 && (
+                    <p className="text-sm text-[#8A8073]">No books currently in progress.</p>
+                  )}
+                  {readingNow.map((b: any) => {
+                    const pct =
+                      b.totalPages > 0
+                        ? Math.min(100, Math.round((b.currentPage / b.totalPages) * 100))
+                        : 0;
+                    return (
+                      <div
+                        key={b.id}
+                        className="rounded-2xl border border-[#E5DEC9] bg-white p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-sm text-[#2F2A24]">{b.title}</p>
+                            {b.author && (
+                              <p className="text-xs text-[#8A8073]">{b.author}</p>
+                            )}
+                          </div>
+                          <form action={deleteBook.bind(null, b.id)}>
+                            <button
+                              type="submit"
+                              className="text-[#B5AB9C] hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </form>
+                        </div>
+
+                        {b.totalPages > 0 && (
+                          <div className="space-y-1">
+                            <div className="h-2 w-full rounded-full bg-[#EFE9DD] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#4F6B54] transition-all"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <p className="text-[11px] text-[#7A7164]">
+                              Page {b.currentPage} of {b.totalPages} ({pct}%)
+                            </p>
+                          </div>
+                        )}
+
+                        <form
+                          action={async () => {
+                            const nextPage = parseInt(pageInputs[b.id] ?? "", 10);
+                            if (Number.isNaN(nextPage)) return;
+                            await updateBookProgress(b.id, nextPage, b.totalPages);
+                            setPageInputs((prev) => ({ ...prev, [b.id]: "" }));
+                          }}
+                          className="flex items-center gap-2"
+                        >
+                          <input
+                            type="number"
+                            min={0}
+                            max={b.totalPages || undefined}
+                            value={pageInputs[b.id] ?? ""}
+                            onChange={(e) =>
+                              setPageInputs((prev) => ({ ...prev, [b.id]: e.target.value }))
+                            }
+                            placeholder="Update page..."
+                            className="flex-1 text-xs rounded-lg border border-[#DDD5C5] bg-[#FBF8F3] px-2.5 py-1.5"
+                          />
+                          <button
+                            type="submit"
+                            className="text-xs font-medium rounded-lg bg-[#4F6B54] text-white px-3 py-1.5"
+                          >
+                            Save
+                          </button>
+                        </form>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-[#E5DEC9]">
+                <div className="space-y-2.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-widest text-[#7A7164]">
+                    Want to Read ({wantToRead.length})
+                  </h2>
+                  {wantToRead.map((b: any) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white border border-[#E5DEC9] px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">{b.title}</p>
+                        {b.author && (
+                          <p className="text-[11px] text-[#8A8073] truncate">{b.author}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <form action={setBookStatus.bind(null, b.id, "reading")}>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#EFE9DD] px-2 py-1 text-[11px] font-medium text-[#4F473E] hover:bg-[#E4DDD0]"
+                          >
+                            Start
+                          </button>
+                        </form>
+                        <form action={deleteBook.bind(null, b.id)}>
+                          <button
+                            type="submit"
+                            className="text-[#B5AB9C] hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-2.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-widest text-[#7A7164]">
+                    Finished Shelf ({finishedBooks.length})
+                  </h2>
+                  {finishedBooks.map((b: any) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-[#DCE5DC]/60 border border-[#C6D4C7] px-3 py-2 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium truncate text-[#2F4031]">{b.title}</p>
+                        {b.author && (
+                          <p className="text-[11px] text-[#4F6B54] truncate">{b.author}</p>
+                        )}
+                      </div>
+                      <form action={deleteBook.bind(null, b.id)}>
+                        <button
+                          type="submit"
+                          className="text-[#7A947E] hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </form>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* FOCUS */}
+          {tab === "focus" && (
+            <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-10 flex flex-col items-center justify-center space-y-6 text-center max-w-lg mx-auto">
+              <div>
+                <h1 className="font-serif text-3xl font-semibold">Focus Timer</h1>
+                <p className="text-sm text-[#7A7164] mt-1">
+                  A calm candle session to help you stay with one thing.
+                </p>
+              </div>
+              <div className="h-28 w-28 rounded-full bg-[#F4DFD3] flex items-center justify-center shadow-inner">
+                <Flame
+                  className={`h-12 w-12 text-[#C86D51] ${
+                    timerRunning ? "animate-pulse" : ""
+                  }`}
+                />
+              </div>
+              <p className="font-serif text-6xl font-semibold tracking-tight">
+                {mins}:{secs}
+              </p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setTimerRunning((r) => !r)}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#C86D51] text-white px-6 py-2.5 text-sm font-medium shadow-sm hover:bg-[#B86045]"
+                >
+                  {timerRunning ? (
+                    <Pause className="h-4 w-4" />
+                  ) : (
+                    <Play className="h-4 w-4" />
+                  )}
+                  {timerRunning ? "Pause" : "Start session"}
+                </button>
+                <button
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerSec(25 * 60);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE9DD] text-[#5C5348] px-5 py-2.5 text-sm font-medium hover:bg-[#E4DDD0]"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Reset
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* REFLECT */}
+          {tab === "reflect" && (
+            <div className="space-y-6">
+              <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-6 space-y-4">
+                <div>
+                  <h1 className="font-serif text-3xl font-semibold">Weekly Reflect</h1>
+                  <p className="text-sm text-[#7A7164]">
+                    A calm Sunday look-back to reset for next week.
+                  </p>
+                </div>
+                <form action={saveWeeklyReview} className="space-y-3">
+                  <input type="hidden" name="weekOf" value={todayISO} />
+                  {[
+                    {
+                      name: "wins",
+                      label: "What went well this week?",
+                      val: data.review?.wins,
+                    },
+                    {
+                      name: "bottlenecks",
+                      label: "What felt heavy or got in the way?",
+                      val: data.review?.bottlenecks,
+                    },
+                    {
+                      name: "lessons",
+                      label: "One thing to keep in mind",
+                      val: data.review?.lessons,
+                    },
+                    {
+                      name: "nextFocus",
+                      label: "Focus for next week",
+                      val: data.review?.nextFocus,
+                    },
+                  ].map((f) => (
+                    <div key={f.name}>
+                      <label className="text-xs font-medium text-[#6D6458]">
+                        {f.label}
+                      </label>
+                      <textarea
+                        name={f.name}
+                        rows={2}
+                        defaultValue={f.val ?? ""}
+                        className="mt-1 w-full rounded-xl border border-[#DDD5C5] bg-white p-2.5 text-sm"
+                      />
+                    </div>
+                  ))}
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-[#4F6B54] text-white px-5 py-2.5 text-sm font-medium hover:bg-[#425B47]"
+                  >
+                    Save Reflection
+                  </button>
+                </form>
+              </div>
+
+              <div className="rounded-3xl border border-[#E5DEC9] bg-[#FBF8F3] p-6 space-y-4">
+                <h2 className="font-serif text-2xl font-semibold">Ideas & Notes</h2>
+                <form action={addNote} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input
+                    name="title"
+                    required
+                    placeholder="Idea title"
+                    className="sm:col-span-4 rounded-xl border border-[#DDD5C5] bg-white px-3 py-2 text-sm"
+                  />
+                  <input
+                    name="content"
+                    required
+                    placeholder="Jot down a thought..."
+                    className="sm:col-span-6 rounded-xl border border-[#DDD5C5] bg-white px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="sm:col-span-2 rounded-xl bg-[#2F2A24] text-white text-sm font-medium py-2"
+                  >
+                    Save
+                  </button>
+                </form>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {data.notes.map((n: any) => (
+                    <div
+                      key={n.id}
+                      className="rounded-2xl border border-[#E5DEC9] bg-white p-4 space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-sm">{n.title}</p>
+                        <form action={deleteNote.bind(null, n.id)}>
+                          <button
+                            type="submit"
+                            className="text-[#B5AB9C] hover:text-rose-600"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </form>
+                      </div>
+                      <p className="text-xs text-[#6D6458] whitespace-pre-wrap">
+                        {n.content}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-[#EFE9DD]/95 backdrop-blur border-t border-[#E2DACB] flex items-center justify-around py-2 px-1 z-50">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 px-1.5 py-1 text-[9px] font-medium ${
+                active ? "text-[#C86D51]" : "text-[#7A7164]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
